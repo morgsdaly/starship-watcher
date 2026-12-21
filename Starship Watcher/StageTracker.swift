@@ -28,7 +28,7 @@ struct StageTracker: View {
             PhaseRail(progress: progress, showsLabels: !typeSize.isAccessibilitySize)
 
             if !progress.upcoming.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 12) {
                     ForEach(progress.upcoming) { event in
                         UpcomingEventRow(event: event, isPerVehicle: progress.upcoming.count > 1, now: now)
                     }
@@ -63,10 +63,10 @@ private struct PhaseRail: View {
     let showsLabels: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 6) {
-            ForEach(FlightPhase.allCases, id: \.self) { phase in
-                let fill = progress.fills[phase] ?? 0
-                VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                ForEach(FlightPhase.allCases, id: \.self) { phase in
+                    let fill = progress.fills[phase] ?? 0
                     Rectangle()
                         .fill(Theme.hairline)
                         .frame(height: 2)
@@ -76,11 +76,30 @@ private struct PhaseRail: View {
                                 .scaleEffect(x: fill, y: 1, anchor: .leading)
                                 .animation(.linear(duration: 1), value: fill)
                         }
-                    if showsLabels {
-                        Text(phase.rawValue)
-                            .caps(.caption2, color: fill > 0 ? .white : Theme.tertiary, tracking: 1)
+                }
+            }
+            if showsLabels {
+                // Tightens or shrinks the row as one. Scaling each label to fit left the
+                // longest smaller and higher than the rest.
+                ViewThatFits(in: .horizontal) {
+                    labels(tracking: 1)
+                    labels(tracking: 0)
+                    labels(tracking: 0).dynamicTypeSize(.large)
+                }
+            }
+        }
+    }
+
+    private func labels(tracking: CGFloat) -> some View {
+        HStack(spacing: 6) {
+            ForEach(FlightPhase.allCases, id: \.self) { phase in
+                // Every column is as wide as the longest label, so the row fits only if all do.
+                ZStack(alignment: .leading) {
+                    ForEach(FlightPhase.allCases, id: \.self) { other in
+                        Text(other.rawValue)
+                            .caps(.caption2, color: (progress.fills[phase] ?? 0) > 0 ? .white : Theme.tertiary, tracking: tracking)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                            .opacity(other == phase ? 1 : 0)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -94,20 +113,22 @@ private struct UpcomingEventRow: View {
     let isPerVehicle: Bool
     let now: Date
 
-    @ScaledMetric(relativeTo: .caption2) private var labelWidth: CGFloat = 62
-
     var body: some View {
-        AdaptiveRow(spacing: 12) {
-            Text(isPerVehicle ? event.phase.rawValue : "Next")
-                .caps(.caption2, color: Theme.secondary, tracking: 1.5)
-                .frame(minWidth: labelWidth, alignment: .leading)
-            Text(title).caps(.caption, tracking: 1)
-            Spacer(minLength: 0)
-            if let target = event.targetDate, let remaining = Countdown.remaining(to: target, now: now) {
-                Text("In \(remaining)")
-                    .caps(.caption, color: Theme.secondary, tracking: 1)
-                    .monospacedDigit()
+        VStack(alignment: .leading, spacing: 4) {
+            AdaptiveRow(spacing: 12) {
+                Text(isPerVehicle ? event.phase.rawValue : "Next")
+                    .caps(.caption2, color: Theme.secondary, tracking: 1.5)
+                Spacer(minLength: 0)
+                if let target = event.targetDate, let remaining = Countdown.remaining(to: target, now: now) {
+                    Text("In \(remaining)")
+                        .caps(.caption, color: Theme.secondary, tracking: 1)
+                        .monospacedDigit()
+                }
             }
+            // Its own line: beside the label and time, long names wrapped to four.
+            Text(title)
+                .caps(.caption, tracking: 1)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
