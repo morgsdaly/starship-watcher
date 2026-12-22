@@ -221,16 +221,20 @@ private struct LaunchHero: View {
 }
 
 /// Liquid Glass pair: white-tinted glass for the main stream, clear glass for the rest.
+/// SpaceX's X webcast plays in the app; anything else, or an X link the app can't read, opens outside.
 private struct StreamButtons: View {
     let streamURL: URL
     let others: [FlightStream]
 
     @Environment(\.openURL) private var openURL
+    @State private var playing: PlayingStream?
+
+    private var playsInApp: Bool { XLiveStreamResolver.canResolve(streamURL) }
 
     var body: some View {
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 10) {
-                Button { openURL(streamURL) } label: {
+                Button { watch(streamURL) } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "play.fill")
                         Text("Watch live")
@@ -245,10 +249,13 @@ private struct StreamButtons: View {
                 .buttonStyle(.plain)
                 .glassEffect(.regular.tint(.white).interactive(), in: .capsule)
 
-                if !others.isEmpty {
+                if playsInApp || !others.isEmpty {
                     Menu {
+                        if playsInApp {
+                            Button("Open in X", systemImage: "arrow.up.forward.app") { openURL(streamURL) }
+                        }
                         ForEach(others, id: \.self) { stream in
-                            Button(stream.name) { openURL(stream.url) }
+                            Button(stream.name) { watch(stream.url) }
                         }
                     } label: {
                         Image(systemName: "ellipsis")
@@ -265,7 +272,23 @@ private struct StreamButtons: View {
             // Both take the height of the taller one.
             .fixedSize(horizontal: false, vertical: true)
         }
+        .fullScreenCover(item: $playing) { stream in
+            XLivePlayer(link: stream.url)
+        }
     }
+
+    private func watch(_ url: URL) {
+        if XLiveStreamResolver.canResolve(url) {
+            playing = PlayingStream(url: url)
+        } else {
+            openURL(url)
+        }
+    }
+}
+
+private struct PlayingStream: Identifiable {
+    let url: URL
+    var id: URL { url }
 }
 
 /// The viewer's own liftoff call. Launch Library's status can trail the pad by minutes, and the
