@@ -166,10 +166,14 @@ extension StarshipFlight {
         return launchDate.launchText(usesUTC: usesUTC, year: year)
     }
 
+    /// "Starbase", without the state and country.
+    var siteName: String {
+        launchSite.components(separatedBy: ",").first ?? launchSite
+    }
+
     /// "Starbase · Pad 2"
     var placeText: String {
-        let site = launchSite.components(separatedBy: ",").first ?? launchSite
-        return "\(site) · \(padName)"
+        "\(siteName) · \(padName)"
     }
 
     var shareText: String {
