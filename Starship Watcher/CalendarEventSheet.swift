@@ -22,7 +22,7 @@ struct CalendarEventSheet: UIViewControllerRepresentable {
         // The window when there is one, else liftoff through splashdown.
         event.endDate = max(flight.windowEnd ?? start, start.addingTimeInterval(75 * 60))
         event.location = "\(flight.padName), \(flight.launchSite)"
-        event.url = flight.webcastURL ?? flight.sourceURL
+        event.url = flight.mainStreamURL ?? flight.sourceURL
         event.notes = "Launch times move often. Check Starship Watcher for the current target."
         event.addAlarm(EKAlarm(relativeOffset: -30 * 60))
 
