@@ -143,7 +143,7 @@ private struct FlightDetailView: View {
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if let webcastURL = flight.webcastURL {
+                if let webcastURL = flight.mainStreamURL {
                     Button(flight.isUpcoming ? "Webcast" : "Watch replay") { openURL(webcastURL) }
                         .buttonStyle(OutlineButtonStyle())
                 }

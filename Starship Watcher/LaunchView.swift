@@ -255,7 +255,7 @@ private struct StreamButtons: View {
                             Button("Open in X", systemImage: "arrow.up.forward.app") { openURL(streamURL) }
                         }
                         ForEach(others, id: \.self) { stream in
-                            Button(stream.name) { watch(stream.url) }
+                            Button(stream.displayName) { watch(stream.url) }
                         }
                     } label: {
                         Image(systemName: "ellipsis")
