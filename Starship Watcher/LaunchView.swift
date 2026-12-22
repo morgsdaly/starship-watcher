@@ -141,11 +141,12 @@ private struct LaunchHero: View {
                             Text("● Live").caps(color: Theme.alert)
                         }
                     }
-                    Text([flight.relativeDay(now: now), flight.hasFirmDate ? flight.dateText(usesUTC: usesUTC) : nil, flight.placeText]
-                        .compactMap { $0 }
-                        .joined(separator: " · "))
-                        .caps(.caption, color: Theme.secondary, tracking: 1.5)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // One fact per line. Joined up, they wrapped mid-phrase.
+                    ForEach(whenAndWhere(now: now), id: \.self) { line in
+                        Text(line)
+                            .caps(.caption, color: Theme.secondary, tracking: 1.5)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if let windowText = flight.windowText(now: now, usesUTC: usesUTC) {
                         Text(windowText)
                             .caps(.caption, color: Theme.secondary, tracking: 1.5)
@@ -201,6 +202,14 @@ private struct LaunchHero: View {
 
     /// The details below pick the fade up from here, so there's no light band between them.
     static let scrimBottom = 0.8
+
+    /// "Today · Tue 22 Dec at 7:10 AM", "Starbase", "Pad 2". Soft dates are in the clock already.
+    private func whenAndWhere(now: Date) -> [String] {
+        let day = [flight.relativeDay(now: now), flight.hasFirmDate ? flight.dateText(usesUTC: usesUTC) : nil]
+            .compactMap { $0 }
+            .joined(separator: " · ")
+        return [day, flight.siteName, flight.padName].filter { !$0.isEmpty }
+    }
 
     private func clockText(now: Date) -> String {
         switch flight.clock(now: now) {
@@ -269,8 +278,16 @@ private struct LiftoffMark: View {
     var body: some View {
         if flight.canMarkLiftoff(now: now) {
             VStack(alignment: .leading, spacing: 8) {
-                Button("Mark liftoff") { repository.markLiftoff() }
-                    .buttonStyle(OutlineButtonStyle())
+                Button { repository.markLiftoff() } label: {
+                    Text("Mark liftoff")
+                        .caps(.footnote.weight(.semibold), tracking: 3)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                // Untinted: Watch Live below keeps the white.
+                .glassEffect(.regular.interactive(), in: .capsule)
                 Text("Tap as it leaves the pad to start the mission clock.")
                     .font(.caption)
                     .foregroundStyle(Theme.secondary)
