@@ -54,7 +54,7 @@ struct MissionBrief {
 
     var coverageURL: URL? {
         guard isFlight16DoubleCatch else { return nil }
-        return URL(string: "https://apnews.com/article/40de4c4b968b6d17f1c874b0c1ea680d")
+        return URL(string: "https://www.teslarati.com/spacex-completes-first-ever-double-catch-starship-booster-16/")
     }
 
     struct Outcome: Identifiable {

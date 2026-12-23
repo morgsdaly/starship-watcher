@@ -129,20 +129,29 @@ struct MissionBriefSection: View {
             }
 
             if brief.replayURL != nil || brief.coverageURL != nil {
-                AdaptiveRow(spacing: 14) {
-                    if let replayURL = brief.replayURL {
-                        Link(destination: replayURL) {
-                            Label("Watch replay", systemImage: "play.fill")
-                        }
-                        .buttonStyle(.glassProminent)
-                    }
-                    if let coverageURL = brief.coverageURL {
-                        Link("Read coverage", destination: coverageURL)
-                            .buttonStyle(.glass)
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { actions }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 8) { actions }
                 }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if let replayURL = brief.replayURL {
+            Link(destination: replayURL) {
+                Label("Watch replay", systemImage: "play.fill")
+                    .foregroundStyle(.black)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(.white)
+        }
+        if let coverageURL = brief.coverageURL {
+            Link("Read coverage", destination: coverageURL)
+                .buttonStyle(.glass)
+        }
     }
 }
