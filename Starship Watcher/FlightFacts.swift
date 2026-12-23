@@ -7,9 +7,10 @@ struct FlightFacts: View {
     let usesUTC: Bool
     /// Every known flight, to show where else a vehicle has flown.
     var allFlights: [StarshipFlight] = []
+    var showsFailureReason = true
 
     var body: some View {
-        if let failureReason = flight.failureReason {
+        if showsFailureReason, let failureReason = flight.failureReason {
             FactSection(title: "What went wrong") {
                 Text(failureReason)
                     .font(.body.weight(.light))

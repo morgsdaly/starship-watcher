@@ -102,8 +102,15 @@ final class FlightRepository {
             guard let launchDate = flight.launchDate else { return false }
             return abs(launchDate.timeIntervalSince(now)) < 20 * 60
         }
-        let includePrevious = lastUpdated == nil
-            || (!nearLiftoff && (launchedSinceFetch || now.timeIntervalSince(lastPreviousFetch) > 6 * 60 * 60))
+        let historyIsDue = lastUpdated == nil
+            || launchedSinceFetch || now.timeIntervalSince(lastPreviousFetch) > 6 * 60 * 60
+        // A flight can move to the previous endpoint before the ship comes back.
+        let waitingForResult = now.timeIntervalSince(lastPreviousFetch) >= 15 * 60 && flights.contains { flight in
+            guard !flight.status.isFinal, let date = flight.launchDate else { return false }
+            let elapsed = now.timeIntervalSince(date)
+            return elapsed >= 0 && elapsed <= StarshipFlight.maxFlightDuration
+        }
+        let includePrevious = lastUpdated == nil || (!nearLiftoff && (historyIsDue || waitingForResult))
 
         do {
             let fetchedFlights = try await client.fetchStarshipFlights(includePrevious: includePrevious)
@@ -124,7 +131,7 @@ final class FlightRepository {
             saveCachedFlights(merged)
             // Tests are scheduled days ahead, so they ride along with the slow refresh. A failure
             // here keeps the last list and never counts against the flights.
-            if includePrevious, let events = try? await client.fetchCampaignEvents() {
+            if includePrevious, historyIsDue, let events = try? await client.fetchCampaignEvents() {
                 campaignEvents = events.filter { $0.date > .now }
                 defaults.set(try? JSONEncoder.starship.encode(campaignEvents), forKey: Self.campaignEventsKey)
             }
