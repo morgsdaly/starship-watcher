@@ -1,6 +1,8 @@
 import SwiftUI
 import UIKit
 
+private let launchHeroScrimBottom = 0.8
+
 /// The next flight: a full-screen hero over its photo, then mission text and the sequence on black.
 struct LaunchView: View {
     let repository: FlightRepository
@@ -15,12 +17,15 @@ struct LaunchView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color.black.ignoresSafeArea()
-                HeroPhoto(imageURL: flight?.imageURL)
-                    .ignoresSafeArea()
+            TimelineView(.everyMinute) { timeline in
+                let brief = MissionBrief.latest(in: repository.flights, nextFlight: flight, now: timeline.date)
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    HeroPhoto(imageURL: flight?.imageURL ?? brief?.flight.imageURL)
+                        .ignoresSafeArea()
 
-                content
+                    content(brief: brief, now: timeline.date)
+                }
             }
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
@@ -44,7 +49,11 @@ struct LaunchView: View {
                                 }
                             }
                         } label: {
+                            // The tall glyph overfills the glass circle at the toolbar's default
+                            // large scale, and more so with large text, which the circle ignores.
                             Image(systemName: "square.and.arrow.up")
+                                .imageScale(.medium)
+                                .dynamicTypeSize(.large)
                         }
                         .accessibilityLabel("Share flight")
                     }
@@ -64,27 +73,68 @@ struct LaunchView: View {
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func content(brief: MissionBrief?, now: Date) -> some View {
         if repository.isFirstLoad {
             FirstLoadView()
-        } else if let flight {
+        } else if flight != nil || brief != nil {
             ScrollView {
                 VStack(spacing: 0) {
                     // At least a full screen, and taller when large text needs it.
                     ZStack(alignment: .bottomLeading) {
                         Color.clear.containerRelativeFrame(.vertical)
-                        LaunchHero(flight: flight, repository: repository, usesUTC: usesUTC)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if let flight {
+                                LaunchHero(flight: flight, repository: repository, usesUTC: usesUTC,
+                                           bottomPadding: brief == nil ? 28 : 12)
+                            } else {
+                                Text("Next launch date pending")
+                                    .caps(.subheadline, tracking: 2)
+                                    .padding(.horizontal, Theme.gutter)
+                                    .padding(.bottom, 12)
+                            }
+
+                            if let brief {
+                                NavigationLink {
+                                    FlightDetailView(flight: brief.flight, allFlights: repository.flights, usesUTC: usesUTC)
+                                } label: {
+                                    MissionBriefCard(brief: brief, showsPhoto: brief.showsPhoto(now: now))
+                                        .id(brief.flight.id)
+                                }
+                                .buttonStyle(.plain)
+                                .padding(.horizontal, Theme.gutter)
+                                .padding(.bottom, flight == nil ? 12 : 24)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background {
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0),
+                                    .init(color: .black.opacity(0.55), location: 0.2),
+                                    .init(color: .black.opacity(launchHeroScrimBottom), location: 1)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .padding(.top, -120)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
                     }
                     // The hero fills the screen, so say there is more below it.
                     .overlay(alignment: .bottom) {
-                        Image(systemName: "chevron.compact.down")
-                            .font(.title3)
-                            .foregroundStyle(Theme.tertiary)
-                            .padding(.bottom, 4)
-                            .accessibilityHidden(true)
+                        if flight != nil {
+                            Image(systemName: "chevron.compact.down")
+                                .font(.title3)
+                                .foregroundStyle(Theme.tertiary)
+                                .padding(.bottom, 4)
+                                .accessibilityHidden(true)
+                        }
                     }
 
-                    LaunchDetails(flight: flight, repository: repository, usesUTC: usesUTC)
+                    if let flight {
+                        LaunchDetails(flight: flight, repository: repository, usesUTC: usesUTC)
+                    }
                 }
             }
             .scrollIndicators(.hidden)
@@ -104,8 +154,8 @@ private struct LaunchHero: View {
     let flight: StarshipFlight
     let repository: FlightRepository
     let usesUTC: Bool
+    let bottomPadding: CGFloat
 
-    @Environment(\.openURL) private var openURL
     @ScaledMetric(relativeTo: .largeTitle) private var clockSize: CGFloat = 46
 
     var body: some View {
@@ -138,11 +188,12 @@ private struct LaunchHero: View {
                             Text("● Live").caps(color: Theme.alert)
                         }
                     }
-                    Text([flight.relativeDay(now: now), flight.hasFirmDate ? flight.dateText(usesUTC: usesUTC) : nil, flight.placeText]
-                        .compactMap { $0 }
-                        .joined(separator: " · "))
-                        .caps(.caption, color: Theme.secondary, tracking: 1.5)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // One fact per line. Joined up, they wrapped mid-phrase.
+                    ForEach(whenAndWhere(now: now), id: \.self) { line in
+                        Text(line)
+                            .caps(.caption, color: Theme.secondary, tracking: 1.5)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if let windowText = flight.windowText(now: now, usesUTC: usesUTC) {
                         Text(windowText)
                             .caps(.caption, color: Theme.secondary, tracking: 1.5)
@@ -162,21 +213,8 @@ private struct LaunchHero: View {
                 LiftoffMark(flight: flight, repository: repository, now: now)
 
                 if let streamURL = flight.liveStreamURL(now: now) {
-                    HStack(spacing: 20) {
-                        Button("Watch Live") { openURL(streamURL) }
-                            .buttonStyle(OutlineButtonStyle())
-                        let others = flight.otherStreams(now: now)
-                        if !others.isEmpty {
-                            Menu {
-                                ForEach(others, id: \.self) { stream in
-                                    Button(stream.name) { openURL(stream.url) }
-                                }
-                            } label: {
-                                Text("Other streams").caps(.caption, color: Theme.secondary, tracking: 1.5)
-                            }
-                        }
-                    }
-                    .padding(.top, 6)
+                    StreamButtons(streamURL: streamURL, others: flight.otherStreams(now: now))
+                        .padding(.top, 6)
                 }
             }
             .onChange(of: flight.keepsScreenAwake(now: now), initial: true) { _, keepsAwake in
@@ -184,12 +222,22 @@ private struct LaunchHero: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Lifts the text off bright patches the scrim leaves.
+        .shadow(color: .black.opacity(0.5), radius: 6)
         .padding(.horizontal, Theme.gutter)
-        .padding(.bottom, 28)
+        .padding(.bottom, bottomPadding)
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         // The moment itself, whether Launch Library or the viewer called it.
         .sensoryFeedback(.success, trigger: flight.status.confirmsLiftoff)
         .accessibilityElement(children: .contain)
+    }
+
+    /// "Today · Tue 22 Dec at 7:10 AM", "Starbase", "Pad 2". Soft dates are in the clock already.
+    private func whenAndWhere(now: Date) -> [String] {
+        let day = [flight.relativeDay(now: now), flight.hasFirmDate ? flight.dateText(usesUTC: usesUTC) : nil]
+            .compactMap { $0 }
+            .joined(separator: " · ")
+        return [day, flight.siteName, flight.padName].filter { !$0.isEmpty }
     }
 
     private func clockText(now: Date) -> String {
@@ -199,6 +247,77 @@ private struct LaunchHero: View {
         case .countdown(let date), .elapsed(let date): Countdown.text(to: date, now: now)
         }
     }
+}
+
+/// Liquid Glass pair: white-tinted glass for the main stream, clear glass for the rest.
+/// SpaceX's X webcast plays in the app; anything else, or an X link the app can't read, opens outside.
+private struct StreamButtons: View {
+    let streamURL: URL
+    let others: [FlightStream]
+
+    @Environment(\.openURL) private var openURL
+    @State private var playing: PlayingStream?
+
+    private var playsInApp: Bool { XLiveStreamResolver.canResolve(streamURL) }
+
+    var body: some View {
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                Button { watch(streamURL) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "play.fill")
+                        Text("Watch live")
+                    }
+                    .caps(.footnote.weight(.semibold), color: .black, tracking: 3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.vertical, 16)
+                    .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.tint(.white).interactive(), in: .capsule)
+
+                if playsInApp || !others.isEmpty {
+                    Menu {
+                        if playsInApp {
+                            Button("Open in X", systemImage: "arrow.up.forward.app") { openURL(streamURL) }
+                        }
+                        ForEach(others, id: \.self) { stream in
+                            Button(stream.displayName) { watch(stream.url) }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(maxHeight: .infinity)
+                            .padding(.horizontal, 18)
+                            .contentShape(.capsule)
+                    }
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .accessibilityLabel("Other streams")
+                }
+            }
+            // Both take the height of the taller one.
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .fullScreenCover(item: $playing) { stream in
+            XLivePlayer(link: stream.url)
+        }
+    }
+
+    private func watch(_ url: URL) {
+        if XLiveStreamResolver.canResolve(url) {
+            playing = PlayingStream(url: url)
+        } else {
+            openURL(url)
+        }
+    }
+}
+
+private struct PlayingStream: Identifiable {
+    let url: URL
+    var id: URL { url }
 }
 
 /// The viewer's own liftoff call. Launch Library's status can trail the pad by minutes, and the
@@ -211,11 +330,20 @@ private struct LiftoffMark: View {
     var body: some View {
         if flight.canMarkLiftoff(now: now) {
             VStack(alignment: .leading, spacing: 8) {
-                Button("Mark liftoff") { repository.markLiftoff() }
-                    .buttonStyle(OutlineButtonStyle())
+                Button { repository.markLiftoff() } label: {
+                    Text("Mark liftoff")
+                        .caps(.footnote.weight(.semibold), tracking: 3)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                // Untinted: Watch Live below keeps the white.
+                .glassEffect(.regular.interactive(), in: .capsule)
                 Text("Tap as it leaves the pad to start the mission clock.")
                     .font(.caption)
                     .foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 6)
         } else if flight.hasManualLiftoff {
@@ -281,7 +409,7 @@ private struct LaunchDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Fades the fixed photo out as the details scroll up over it.
-            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.black.opacity(launchHeroScrimBottom), .black], startPoint: .top, endPoint: .bottom)
                 .frame(height: 120)
 
             VStack(alignment: .leading, spacing: 36) {

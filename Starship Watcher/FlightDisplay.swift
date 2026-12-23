@@ -87,10 +87,16 @@ extension StarshipFlight {
         return "Window closes \(windowEnd.formatted(style))" + (usesUTC ? " UTC" : "")
     }
 
+    /// The stream to open first: SpaceX's own x.com feed when listed, which plays in the app,
+    /// else Launch Library's top pick. Worked out here so flights saved by older builds follow it too.
+    var mainStreamURL: URL? {
+        streams?.first(where: \.isOnX)?.url ?? webcastURL
+    }
+
     /// Other streams once the launch is close: independent commentary alongside the official feed.
     func otherStreams(now: Date = .now) -> [FlightStream] {
         guard isInActiveWindow(now: now), let streams else { return [] }
-        return streams.filter { $0.url != webcastURL }
+        return streams.filter { $0.url != mainStreamURL }
     }
 
     func isLive(now: Date = .now) -> Bool {
@@ -99,7 +105,7 @@ extension StarshipFlight {
 
     /// Stream link once the launch is close. Launch Library can list one days ahead.
     func liveStreamURL(now: Date = .now) -> URL? {
-        isInActiveWindow(now: now) ? webcastURL : nil
+        isInActiveWindow(now: now) ? mainStreamURL : nil
     }
 
     /// Only soft dates read "NET".
@@ -166,10 +172,14 @@ extension StarshipFlight {
         return launchDate.launchText(usesUTC: usesUTC, year: year)
     }
 
+    /// "Starbase", without the state and country.
+    var siteName: String {
+        launchSite.components(separatedBy: ",").first ?? launchSite
+    }
+
     /// "Starbase · Pad 2"
     var placeText: String {
-        let site = launchSite.components(separatedBy: ",").first ?? launchSite
-        return "\(site) · \(padName)"
+        "\(siteName) · \(padName)"
     }
 
     var shareText: String {
@@ -210,4 +220,16 @@ extension FlightEvent {
         let sign = offset < 0 ? "T-" : "T+"
         return String(format: "%@%d:%02d:%02d", sign, total / 3600, total / 60 % 60, total % 60)
     }
+}
+
+extension FlightStream {
+    /// Hosted on x.com (or its old twitter.com address), or listed with X as its publisher.
+    var isOnX: Bool {
+        if ["x", "x.com"].contains(name.lowercased()) { return true }
+        guard let host = url.host()?.lowercased() else { return false }
+        return ["x.com", "twitter.com"].contains { host == $0 || host.hasSuffix(".\($0)") }
+    }
+
+    /// Menu label. SpaceX's feed reads "x.com" rather than Launch Library's "X".
+    var displayName: String { isOnX ? "x.com" : name }
 }

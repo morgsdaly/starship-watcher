@@ -119,9 +119,14 @@ private extension StarshipFlight {
         self.imageURL = response.image?.imageURL
         self.webcastLive = response.webcastLive ?? false
         self.sourceURL = response.url
-        let videos = (response.vidURLs ?? []).sorted { ($0.priority ?? .max) < ($1.priority ?? .max) }
+        // SpaceX's own feed on x.com comes first, whatever Launch Library ranks it. It plays in the app.
+        let videos = (response.vidURLs ?? []).sorted {
+            ($0.isOnX ? 0 : 1, $0.priority ?? .max) < ($1.isOnX ? 0 : 1, $1.priority ?? .max)
+        }
         self.webcastURL = videos.first?.url
-        self.streams = videos.map { FlightStream(name: $0.publisher?.nilIfEmpty ?? $0.url.host() ?? "Stream", url: $0.url) }
+        self.streams = videos.map {
+            FlightStream(name: $0.isOnX ? "x.com" : $0.publisher?.nilIfEmpty ?? $0.url.host() ?? "Stream", url: $0.url)
+        }
         self.netPrecision = response.netPrecision?.abbrev
         self.hasExactTime = response.netPrecision?.abbrev.map { ["SEC", "MIN"].contains($0) }
         self.publishedMilestones = response.timeline?.milestones
@@ -370,6 +375,12 @@ private struct LaunchLibraryVideo: Decodable {
         priority = try container.decodeIfPresent(Int.self, forKey: .priority)
         // Lenient: a publisher in an unexpected shape must not fail the whole launch list.
         publisher = (try? container.decodeIfPresent(String.self, forKey: .publisher)) ?? nil
+    }
+
+    /// Hosted on x.com (or its old twitter.com address).
+    var isOnX: Bool {
+        guard let host = url.host()?.lowercased() else { return false }
+        return ["x.com", "twitter.com"].contains { host == $0 || host.hasSuffix(".\($0)") }
     }
 }
 
