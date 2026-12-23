@@ -1,6 +1,8 @@
 import SwiftUI
 import UIKit
 
+private let launchHeroScrimBottom = 0.8
+
 /// The next flight: a full-screen hero over its photo, then mission text and the sequence on black.
 struct LaunchView: View {
     let repository: FlightRepository
@@ -15,12 +17,15 @@ struct LaunchView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color.black.ignoresSafeArea()
-                HeroPhoto(imageURL: flight?.imageURL)
-                    .ignoresSafeArea()
+            TimelineView(.everyMinute) { timeline in
+                let brief = MissionBrief.latest(in: repository.flights, nextFlight: flight, now: timeline.date)
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    HeroPhoto(imageURL: flight?.imageURL ?? brief?.flight.imageURL)
+                        .ignoresSafeArea()
 
-                content
+                    content(brief: brief, now: timeline.date)
+                }
             }
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
@@ -68,27 +73,68 @@ struct LaunchView: View {
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func content(brief: MissionBrief?, now: Date) -> some View {
         if repository.isFirstLoad {
             FirstLoadView()
-        } else if let flight {
+        } else if flight != nil || brief != nil {
             ScrollView {
                 VStack(spacing: 0) {
                     // At least a full screen, and taller when large text needs it.
                     ZStack(alignment: .bottomLeading) {
                         Color.clear.containerRelativeFrame(.vertical)
-                        LaunchHero(flight: flight, repository: repository, usesUTC: usesUTC)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if let flight {
+                                LaunchHero(flight: flight, repository: repository, usesUTC: usesUTC,
+                                           bottomPadding: brief == nil ? 28 : 12)
+                            } else {
+                                Text("Next launch date pending")
+                                    .caps(.subheadline, tracking: 2)
+                                    .padding(.horizontal, Theme.gutter)
+                                    .padding(.bottom, 12)
+                            }
+
+                            if let brief {
+                                NavigationLink {
+                                    FlightDetailView(flight: brief.flight, allFlights: repository.flights, usesUTC: usesUTC)
+                                } label: {
+                                    MissionBriefCard(brief: brief, showsPhoto: brief.showsPhoto(now: now))
+                                        .id(brief.flight.id)
+                                }
+                                .buttonStyle(.plain)
+                                .padding(.horizontal, Theme.gutter)
+                                .padding(.bottom, flight == nil ? 12 : 24)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background {
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0),
+                                    .init(color: .black.opacity(0.55), location: 0.2),
+                                    .init(color: .black.opacity(launchHeroScrimBottom), location: 1)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .padding(.top, -120)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
                     }
                     // The hero fills the screen, so say there is more below it.
                     .overlay(alignment: .bottom) {
-                        Image(systemName: "chevron.compact.down")
-                            .font(.title3)
-                            .foregroundStyle(Theme.tertiary)
-                            .padding(.bottom, 4)
-                            .accessibilityHidden(true)
+                        if flight != nil {
+                            Image(systemName: "chevron.compact.down")
+                                .font(.title3)
+                                .foregroundStyle(Theme.tertiary)
+                                .padding(.bottom, 4)
+                                .accessibilityHidden(true)
+                        }
                     }
 
-                    LaunchDetails(flight: flight, repository: repository, usesUTC: usesUTC)
+                    if let flight {
+                        LaunchDetails(flight: flight, repository: repository, usesUTC: usesUTC)
+                    }
                 }
             }
             .scrollIndicators(.hidden)
@@ -108,6 +154,7 @@ private struct LaunchHero: View {
     let flight: StarshipFlight
     let repository: FlightRepository
     let usesUTC: Bool
+    let bottomPadding: CGFloat
 
     @ScaledMetric(relativeTo: .largeTitle) private var clockSize: CGFloat = 46
 
@@ -178,30 +225,12 @@ private struct LaunchHero: View {
         // Lifts the text off bright patches the scrim leaves.
         .shadow(color: .black.opacity(0.5), radius: 6)
         .padding(.horizontal, Theme.gutter)
-        .padding(.bottom, 28)
-        // Darkens the photo behind the text, however tall the hero grows near launch.
-        .background {
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: .black.opacity(0.55), location: 0.2),
-                    .init(color: .black.opacity(Self.scrimBottom), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .padding(.top, -120)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
+        .padding(.bottom, bottomPadding)
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         // The moment itself, whether Launch Library or the viewer called it.
         .sensoryFeedback(.success, trigger: flight.status.confirmsLiftoff)
         .accessibilityElement(children: .contain)
     }
-
-    /// The details below pick the fade up from here, so there's no light band between them.
-    static let scrimBottom = 0.8
 
     /// "Today · Tue 22 Dec at 7:10 AM", "Starbase", "Pad 2". Soft dates are in the clock already.
     private func whenAndWhere(now: Date) -> [String] {
@@ -380,7 +409,7 @@ private struct LaunchDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Fades the fixed photo out as the details scroll up over it.
-            LinearGradient(colors: [.black.opacity(LaunchHero.scrimBottom), .black], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.black.opacity(launchHeroScrimBottom), .black], startPoint: .top, endPoint: .bottom)
                 .frame(height: 120)
 
             VStack(alignment: .leading, spacing: 36) {

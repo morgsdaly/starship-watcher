@@ -96,7 +96,7 @@ private struct FlightRow: View {
     }
 }
 
-private struct FlightDetailView: View {
+struct FlightDetailView: View {
     let flight: StarshipFlight
     let allFlights: [StarshipFlight]
     let usesUTC: Bool
@@ -138,22 +138,36 @@ private struct FlightDetailView: View {
                 }
                 .caps(.caption, color: Theme.secondary, tracking: 1.5)
 
-                Text(flight.summary)
-                    .font(.body.weight(.light))
-                    .foregroundStyle(.white)
-                    .fixedSize(horizontal: false, vertical: true)
+                if flight.status.isFinal {
+                    MissionBriefSection(brief: MissionBrief(flight: flight))
+                    DisclosureGroup("Original mission plan") {
+                        missionDescription
+                            .padding(.top, 8)
+                    }
+                    .tint(.white)
+                } else {
+                    missionDescription
 
-                if let webcastURL = flight.mainStreamURL {
-                    Button(flight.isUpcoming ? "Webcast" : "Watch replay") { openURL(webcastURL) }
-                        .buttonStyle(OutlineButtonStyle())
+                    if let webcastURL = flight.mainStreamURL {
+                        Button(flight.isUpcoming ? "Webcast" : "Watch replay") { openURL(webcastURL) }
+                            .buttonStyle(OutlineButtonStyle())
+                    }
                 }
 
-                FlightFacts(flight: flight, usesUTC: usesUTC, allFlights: allFlights)
+                FlightFacts(flight: flight, usesUTC: usesUTC, allFlights: allFlights,
+                            showsFailureReason: !flight.status.isFinal)
             }
             .padding(Theme.gutter)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .blackScreen()
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var missionDescription: some View {
+        Text(flight.summary)
+            .font(.body.weight(.light))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
