@@ -22,6 +22,7 @@ Lines marked *(inferred)* are Claude's reading of the code and past decisions, n
 
 - Glass is for things you tap, never for panels behind text or data. Glass content panels were tried and removed.
 - Over the launch photo, buttons are glass capsules. White-tinted glass marks the single main action, **Watch live**. Everything beside it is untinted.
+- Every standalone button is glass, on black as well as over the photo. Off the photo, use the system styles: `.glassProminent` tinted white with a black label for the main action (Webcast, Watch replay, Open in X), `.glass` for the rest (Retry, Read coverage). Don't bring back outline buttons.
 - Group neighbouring glass buttons in a `GlassEffectContainer`.
 - The Mission Brief card is glass because the whole card is a button.
 
@@ -59,7 +60,3 @@ Lines marked *(inferred)* are Claude's reading of the code and past decisions, n
 ## Before you call it done
 
 Look at it in **Settings > Preview a launch**, over a bright photo, and at a large text size. Preview can't show **Mark liftoff**, which is hidden for practice flights. If you couldn't run it, say so in the pull request.
-
-## Still open
-
-- Rectangular outline buttons (`OutlineButtonStyle`) remain on Retry, Webcast and Open in X, while Mission Brief uses glass buttons on black. Should they all become glass?

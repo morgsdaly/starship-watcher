@@ -149,8 +149,13 @@ struct FlightDetailView: View {
                     missionDescription
 
                     if let webcastURL = flight.mainStreamURL {
-                        Button(flight.isUpcoming ? "Webcast" : "Watch replay") { openURL(webcastURL) }
-                            .buttonStyle(OutlineButtonStyle())
+                        // Matches Mission Brief's Watch replay.
+                        Button { openURL(webcastURL) } label: {
+                            Label(flight.isUpcoming ? "Webcast" : "Watch replay", systemImage: "play.fill")
+                                .foregroundStyle(.black)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .tint(.white)
                     }
                 }
 
