@@ -52,8 +52,7 @@ struct WidgetExtensionEntryView: View {
                 switch family {
                 case .systemSmall:
                     SmallStarshipWidget(flight: flight, now: entry.date)
-                        // Set out around the horizon, so there's only so much room to grow.
-                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                        .modifier(PadTypeLimit())
                 case .systemLarge:
                     LargeStarshipWidget(flight: flight, now: entry.date)
                 case .accessoryInline:
@@ -62,7 +61,7 @@ struct WidgetExtensionEntryView: View {
                     AccessoryStarshipWidget(flight: flight, now: entry.date)
                 default:
                     MediumStarshipWidget(flight: flight, now: entry.date)
-                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                        .modifier(PadTypeLimit())
                 }
             } else {
                 Text("No data").caps(.caption, color: Theme.secondary)
@@ -77,6 +76,16 @@ struct WidgetExtensionEntryView: View {
             default:
                 Color.black
             }
+        }
+    }
+}
+
+/// The small and medium layouts are set out around the horizon, so there's only so much room for
+/// text to grow, and none on phones with shorter widgets.
+struct PadTypeLimit: ViewModifier {
+    func body(content: Content) -> some View {
+        GeometryReader { geometry in
+            content.dynamicTypeSize(...(geometry.size.height < 165 ? DynamicTypeSize.large : .xLarge))
         }
     }
 }
