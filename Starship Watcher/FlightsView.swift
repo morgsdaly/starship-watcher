@@ -125,7 +125,7 @@ struct FlightDetailView: View {
                     if let credit = flight.imageCredit {
                         Text("Photo: \(credit)")
                             .font(.caption2.weight(.light))
-                            .foregroundStyle(Theme.tertiary)
+                            .foregroundStyle(Theme.secondary)
                             .padding(.top, -20)
                     }
                 }
