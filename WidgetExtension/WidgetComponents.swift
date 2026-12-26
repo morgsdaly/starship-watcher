@@ -23,6 +23,23 @@ struct StarshipMark: View {
     }
 }
 
+/// Black sky with a faint glow in the top corner.
+struct SkyBackdrop: View {
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color.black
+                RadialGradient(
+                    colors: [.white.opacity(0.09), .clear],
+                    center: .topTrailing,
+                    startRadius: 0,
+                    endRadius: max(geometry.size.width, geometry.size.height) * 0.8
+                )
+            }
+        }
+    }
+}
+
 /// Black sky over the curve of the Earth, as in the app icon, with a faint glow up top.
 struct HorizonBackdrop: View {
     /// How far the horizon rises from the bottom edge, as a share of the height.
@@ -35,13 +52,7 @@ struct HorizonBackdrop: View {
             let crest = size.height * (1 - rise)
 
             ZStack {
-                Color.black
-                RadialGradient(
-                    colors: [.white.opacity(0.09), .clear],
-                    center: .topTrailing,
-                    startRadius: 0,
-                    endRadius: max(size.width, size.height) * 0.8
-                )
+                SkyBackdrop()
                 Circle()
                     .fill(
                         LinearGradient(
@@ -59,6 +70,132 @@ struct HorizonBackdrop: View {
             }
         }
         .clipped()
+    }
+}
+
+/// The small and medium widgets' picture: the horizon as a progress line running to the full stack
+/// at its tower. Dotted with no firm date. Once there is one, it fills over the last week.
+/// Drawn in the widget's content, not its background, which iOS removes in StandBy and the
+/// tinted and clear Home Screen styles.
+struct RoadToPad: View {
+    let flight: StarshipFlight
+    let now: Date
+    /// Top of the horizon, as a share of the height.
+    let crest: CGFloat
+    /// How far the horizon drops from its top to the side edges, in points.
+    let sag: CGFloat
+    /// Centre of the stack, as a share of the width.
+    let padX: CGFloat
+    /// Ground to the tip of the tower, as a share of the height.
+    let towerHeight: CGFloat
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            let horizon = HorizonLine(crest: crest, sag: sag)
+            let padCentre = size.width * padX
+            let progress = flight.roadProgress(now: now)
+
+            ZStack(alignment: .topLeading) {
+                HorizonLine(crest: crest, sag: sag, isClosed: true)
+                    .fill(
+                        LinearGradient(
+                            colors: [.white.opacity(0.13), .white.opacity(0.03)],
+                            startPoint: UnitPoint(x: 0.5, y: crest),
+                            endPoint: .bottom
+                        )
+                    )
+
+                if let progress {
+                    // Stops just short of the launch mount until the clock runs out.
+                    let end = progress < 1 ? (padCentre - 14) * progress : padCentre
+                    horizon.stroke(.white.opacity(0.28), lineWidth: 1.25)
+                    horizon
+                        .trim(from: 0, to: end / max(size.width, 1))
+                        .stroke(flight.status.markColor, lineWidth: 2.5)
+                    if progress < 1 {
+                        Circle()
+                            .fill(.white)
+                            .frame(width: 8, height: 8)
+                            .shadow(color: .white.opacity(0.7), radius: 4)
+                            .position(x: end, y: horizon.y(at: end, in: size))
+                    }
+                } else {
+                    horizon.stroke(.white.opacity(0.5), style: StrokeStyle(lineWidth: 1.25, lineCap: .round, dash: [1.5, 4.5]))
+                }
+
+                LaunchSiteMark(color: flight.status.markColor, showsStack: !flight.hasLiftedOff(now: now))
+                    .frame(width: size.height * towerHeight * LaunchSiteMark.aspectRatio, height: size.height * towerHeight)
+                    .position(
+                        x: padCentre + size.height * towerHeight * LaunchSiteMark.aspectRatio * (0.5 - LaunchSiteMark.stackCentre),
+                        y: horizon.y(at: padCentre, in: size) - size.height * towerHeight / 2 + 0.5
+                    )
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Ship on booster beside the launch tower. The two assets share one canvas, so they line up.
+private struct LaunchSiteMark: View {
+    /// Width over height of both assets.
+    static let aspectRatio: CGFloat = 460 / 2052
+    /// The stack's centre line, as a share of the width.
+    static let stackCentre: CGFloat = 108 / 460
+
+    let color: Color
+    /// False once it has flown: an empty pad.
+    let showsStack: Bool
+
+    var body: some View {
+        ZStack {
+            Image("LaunchTower")
+                .resizable()
+                .renderingMode(.template)
+                .foregroundStyle(.white.opacity(0.55))
+            if showsStack {
+                Image("FullStack")
+                    .resizable()
+                    .renderingMode(.template)
+                    .foregroundStyle(color)
+                    .shadow(color: color.opacity(0.3), radius: 3)
+            }
+        }
+    }
+}
+
+/// A shallow curve across the full width. Closed, it is the ground below.
+private struct HorizonLine: Shape {
+    let crest: CGFloat
+    let sag: CGFloat
+    var isClosed = false
+
+    func path(in rect: CGRect) -> Path {
+        let top = rect.height * crest
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: top + sag))
+        // The control point sits as far above the crest as the edges sit below it.
+        path.addQuadCurve(to: CGPoint(x: rect.width, y: top + sag), control: CGPoint(x: rect.width / 2, y: top - sag))
+        if isClosed {
+            path.addLine(to: CGPoint(x: rect.width, y: rect.height))
+            path.addLine(to: CGPoint(x: 0, y: rect.height))
+            path.closeSubpath()
+        }
+        return path
+    }
+
+    func y(at x: CGFloat, in size: CGSize) -> CGFloat {
+        let fromCentre = 2 * x / max(size.width, 1) - 1
+        return size.height * crest + sag * fromCentre * fromCentre
+    }
+}
+
+extension StarshipFlight {
+    /// 0 a week or more before launch, 1 at launch. Nil without a firm date: there's nothing to measure.
+    func roadProgress(now: Date) -> Double? {
+        guard hasFirmDate, let launchDate else { return nil }
+        let week: TimeInterval = 7 * 24 * 60 * 60
+        return min(max(1 - launchDate.timeIntervalSince(now) / week, 0), 1)
     }
 }
 

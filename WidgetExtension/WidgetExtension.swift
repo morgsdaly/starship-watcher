@@ -52,6 +52,8 @@ struct WidgetExtensionEntryView: View {
                 switch family {
                 case .systemSmall:
                     SmallStarshipWidget(flight: flight, now: entry.date)
+                        // Set out around the horizon, so there's only so much room to grow.
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 case .systemLarge:
                     LargeStarshipWidget(flight: flight, now: entry.date)
                 case .accessoryInline:
@@ -60,6 +62,7 @@ struct WidgetExtensionEntryView: View {
                     AccessoryStarshipWidget(flight: flight, now: entry.date)
                 default:
                     MediumStarshipWidget(flight: flight, now: entry.date)
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 }
             } else {
                 Text("No data").caps(.caption, color: Theme.secondary)
@@ -67,8 +70,10 @@ struct WidgetExtensionEntryView: View {
         }
         .containerBackground(for: .widget) {
             switch family {
-            case .systemSmall, .systemMedium, .systemLarge:
-                HorizonBackdrop(rise: family == .systemLarge ? 0.1 : 0.16)
+            case .systemSmall, .systemMedium:
+                SkyBackdrop()
+            case .systemLarge:
+                HorizonBackdrop(rise: 0.1)
             default:
                 Color.black
             }
@@ -80,24 +85,42 @@ struct SmallStarshipWidget: View {
     let flight: StarshipFlight
     let now: Date
 
+    @ScaledMetric(relativeTo: .title) private var clockSize: CGFloat = 28
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 8) {
-                    FlightNameText(flight: flight)
+        ZStack(alignment: .topLeading) {
+            RoadToPad(flight: flight, now: now, crest: 0.585, sag: 4, padX: 0.72, towerHeight: 0.52)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(flight.widgetName)
+                    .caps(.caption2, tracking: 1)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                // The clock covers Go and TBD. Holds, scrubs and results need saying.
+                if flight.showsWidgetBadge, !flight.status.isTBD {
                     StatusBadge(status: flight.status)
                 }
-                Spacer(minLength: 0)
-                StarshipMark(color: flight.status.markColor)
-                    .frame(height: 62)
-                    .padding(.trailing, 4)
             }
-            Spacer(minLength: 6)
-            ClockLabel(flight: flight, now: now)
-            WidgetClock(flight: flight, now: now, font: .title2)
+            .frame(width: 94, alignment: .leading)
+            .padding([.top, .leading], 16)
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text(caption)
+                    .caps(.caption2, color: Theme.secondary, tracking: 0.5)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                WidgetClock(flight: flight, now: now, font: .system(size: clockSize))
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 11)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    /// The date while counting down, since the clock says the rest. Otherwise what the clock means.
+    private var caption: String {
+        if case .countdown = flight.clock(now: now) { return flight.widgetDateText(now: now) }
+        return flight.clockTitle(now: now)
     }
 }
 
@@ -105,27 +128,46 @@ struct MediumStarshipWidget: View {
     let flight: StarshipFlight
     let now: Date
 
+    @ScaledMetric(relativeTo: .largeTitle) private var clockSize: CGFloat = 44
+
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
+        ZStack(alignment: .topLeading) {
+            RoadToPad(flight: flight, now: now, crest: 0.72, sag: 8, padX: 0.842, towerHeight: 0.66)
+
             VStack(alignment: .leading, spacing: 0) {
                 FlightNameText(flight: flight)
-                Spacer(minLength: 4)
+                    .padding(.bottom, 6)
                 ClockLabel(flight: flight, now: now)
-                WidgetClock(flight: flight, now: now, font: .largeTitle)
-                Spacer(minLength: 4)
-                HStack(alignment: .center, spacing: 8) {
+                WidgetClock(flight: flight, now: now, font: .system(size: clockSize))
+            }
+            .padding(.top, 15)
+            .padding(.leading, 16)
+            .padding(.trailing, 76)
+
+            HStack(spacing: 8) {
+                if flight.hasFirmDate {
+                    Text(flight.widgetDateText(now: now))
+                        .caps(.caption2, tracking: 1)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                } else {
+                    SiteText(flight: flight)
+                }
+                Spacer(minLength: 0)
+                if flight.showsWidgetBadge {
                     StatusBadge(status: flight.status)
-                    PlaceText(flight: flight)
-                    Spacer(minLength: 0)
+                }
+                if flight.canPinCountdown(now: now) {
                     StartCountdownButton(flight: flight, now: now)
+                } else if flight.hasFirmDate, !flight.showsWidgetBadge {
+                    SiteText(flight: flight)
                 }
             }
-            StarshipMark(color: flight.status.markColor)
-                .frame(height: 118)
-                .padding(.trailing, 6)
+            .frame(height: 24)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 9)
+            .frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 
@@ -243,9 +285,10 @@ private struct FlightNameText: View {
     let flight: StarshipFlight
 
     var body: some View {
-        Text(flight.shortName)
+        Text(flight.widgetName)
             .caps(.caption, color: Theme.secondary)
             .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 }
 
@@ -255,18 +298,21 @@ private struct ClockLabel: View {
     let now: Date
 
     var body: some View {
-        Text(title)
+        Text(flight.clockTitle(now: now))
             .caps(.caption2, color: Theme.tertiary, tracking: 1.5)
             .lineLimit(1)
     }
+}
 
-    private var title: String {
-        switch flight.clock(now: now) {
-        case .net: "Target"
-        case .countdown: "Liftoff in"
-        case .awaitingLiftoff: "Countdown"
-        case .elapsed: "Mission time"
-        }
+/// "Kennedy Space Center". The pad doesn't fit beside a date or badge.
+private struct SiteText: View {
+    let flight: StarshipFlight
+
+    var body: some View {
+        Text(flight.siteName)
+            .caps(.caption2, color: Theme.secondary, tracking: 1)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 }
 
@@ -287,13 +333,21 @@ private struct WidgetClock: View {
     let font: Font
 
     var body: some View {
-        clockText(for: flight, now: now)
+        clock
             .font(font.weight(.light).monospacedDigit())
             .textCase(.uppercase)
             .foregroundStyle(.white)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The label above already says "No earlier than", so a soft date drops its "NET".
+    private var clock: Text {
+        if case .net(let text) = flight.clock(now: now) {
+            return Text(text.replacing("NET ", with: ""))
+        }
+        return clockText(for: flight, now: now)
     }
 }
 
@@ -304,14 +358,14 @@ private struct StartCountdownButton: View {
     let now: Date
 
     var body: some View {
-        if flight.hasFirmDate, let launchDate = flight.launchDate,
-           launchDate > now, launchDate.timeIntervalSince(now) <= 4 * 60 * 60 {
+        if flight.canPinCountdown(now: now) {
             Button(intent: StartLaunchCountdownIntent()) {
                 Label("Pin", systemImage: "pin")
                     .caps(.caption2, tracking: 2)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .overlay { Capsule().strokeBorder(.white, lineWidth: 1) }
+                    .background { Capsule().fill(.white.opacity(0.16)) }
+                    .overlay { Capsule().strokeBorder(.white.opacity(0.34), lineWidth: 0.5) }
             }
             .buttonStyle(.plain)
         }
@@ -352,6 +406,48 @@ func clockText(for flight: StarshipFlight, now: Date) -> Text {
 }
 
 extension StarshipFlight {
+    /// `shortName` without a trailing note in brackets, which a widget has no room for.
+    var widgetName: String {
+        guard shortName.hasSuffix(")"), let bracket = shortName.range(of: " (", options: .backwards) else { return shortName }
+        return String(shortName[..<bracket.lowerBound])
+    }
+
+    /// What the clock is showing, so a bare number reads as an instrument.
+    func clockTitle(now: Date) -> String {
+        switch clock(now: now) {
+        case .net: launchDate == nil ? "Target" : "No earlier than"
+        case .countdown: "Liftoff in"
+        case .awaitingLiftoff: "Countdown"
+        case .elapsed: "Mission time"
+        }
+    }
+
+    /// "Today, 8:30 AM" on the day, else "Sat, Jan 16, 8:30 AM".
+    func widgetDateText(now: Date) -> String {
+        guard hasFirmDate, let launchDate, Calendar.current.isDate(launchDate, inSameDayAs: now) else {
+            return dateText(usesUTC: false)
+        }
+        return "Today, \(launchDate.formatted(date: .omitted, time: .shortened))"
+    }
+
+    /// A ticking clock already says Go, so only the other statuses get a badge.
+    var showsWidgetBadge: Bool { !status.isGo }
+
+    /// From T-4h: iOS ends a Live Activity 8 hours after it starts.
+    func canPinCountdown(now: Date) -> Bool {
+        guard hasFirmDate, let launchDate, launchDate > now else { return false }
+        return launchDate.timeIntervalSince(now) <= 4 * 60 * 60
+    }
+
+    /// Soft date and a long name, for previews.
+    fileprivate static let previewSoftDate = StarshipFlight(
+        id: "preview-soft", name: "Starship | Starlink Group 30-1 (Sample)", missionName: "Starlink Group 30-1",
+        summary: "Sample flight.", vehicle: "Starship",
+        status: LaunchStatus(name: "To Be Determined"), launchDate: .now.addingTimeInterval(30 * 24 * 60 * 60),
+        windowStart: nil, windowEnd: nil, launchSite: "Kennedy Space Center, FL, USA", padName: "Launch Complex 39A",
+        probability: nil, imageURL: nil, webcastLive: false, sourceURL: nil, netPrecision: "M"
+    )
+
     /// Sample for the widget gallery.
     static let preview = StarshipFlight(
         id: "preview", name: "Starship | Flight 15", missionName: "Flight 15",
@@ -372,12 +468,16 @@ extension ConfigurationAppIntent {
     WidgetExtension()
 } timeline: {
     StarshipWidgetEntry(date: .now, configuration: .previewIntent, flight: .preview)
+    StarshipWidgetEntry(date: .now, configuration: .previewIntent, flight: .previewSoftDate)
+    StarshipWidgetEntry(date: .now.addingTimeInterval(25 * 60 * 60), configuration: .previewIntent, flight: .preview)
 }
 
 #Preview(as: .systemMedium) {
     WidgetExtension()
 } timeline: {
     StarshipWidgetEntry(date: .now, configuration: .previewIntent, flight: .preview)
+    StarshipWidgetEntry(date: .now, configuration: .previewIntent, flight: .previewSoftDate)
+    StarshipWidgetEntry(date: .now.addingTimeInterval(25 * 60 * 60), configuration: .previewIntent, flight: .preview)
 }
 
 #Preview(as: .systemLarge) {
