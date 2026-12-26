@@ -1,6 +1,6 @@
 # Product principles
 
-Starship Watcher is a free, unofficial fan app for following SpaceX's Starship launches on iPhone and iPad. The bar: a fan app that people at SpaceX would want to use.
+Starship Watcher is a free, unofficial fan app for following SpaceX's Starship launches on iPhone. iPad gets its own layout in a later release; until then the app is iPhone-only. The bar: a fan app that people at SpaceX would want to use.
 
 Lines marked *(inferred)* are Claude's reading of the code and past decisions, not something Morgs has said. Correct them or remove the mark.
 
