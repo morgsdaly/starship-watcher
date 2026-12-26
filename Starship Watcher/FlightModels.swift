@@ -34,6 +34,8 @@ struct StarshipFlight: Identifiable, Codable, Hashable {
     /// Where the pad is, for the forecast. Nil when Launch Library doesn't say.
     var padLatitude: Double? = nil
     var padLongitude: Double? = nil
+    /// Who took or owns `imageURL`, as Launch Library credits it. Nil when it doesn't say.
+    var imageCredit: String? = nil
 
     /// Still the current flight: not long past NET, or still flying. A ship catch can be a day out.
     var isUpcoming: Bool {

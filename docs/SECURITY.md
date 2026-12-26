@@ -29,6 +29,8 @@ Links the viewer opens go to X, Safari or the in-app Safari sheet, under those s
 
 Stored on the phone: settings, saved flights and news, photos, and a manual liftoff mark. None of it is sensitive, so plain files and `UserDefaults` are fine. No Keychain or encryption is needed.
 
+The privacy policy (docs/privacy.html, served by GitHub Pages) and the `PrivacyInfo.xcprivacy` manifests in both targets describe this. Change them in the same pull request as anything that changes what leaves the phone or which required-reason APIs the code uses.
+
 ## Rules
 
 - **Treat every feed as untrusted.** Launch Library, news, weather and X can all send wrong, odd or missing data. Decode new or unverified fields leniently, so one bad value can't blank the flight list.
@@ -63,4 +65,3 @@ The in-app webcast uses the same undocumented lookups as x.com does for a signed
 
 - Stream and article links from the feeds are opened without checking they are `http` or `https`. A news link with any other scheme would crash the in-app Safari sheet.
 - X requests use the shared URL session, so any cookies X sets may be kept between launches.
-- There's no privacy manifest (`PrivacyInfo.xcprivacy`) or privacy policy yet. Both are needed for the App Store.
