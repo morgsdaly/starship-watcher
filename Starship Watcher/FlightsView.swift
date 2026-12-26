@@ -122,6 +122,12 @@ struct FlightDetailView: View {
                         .clipped()
                         .padding(.horizontal, -Theme.gutter)
                         .accessibilityHidden(true)
+                    if let credit = flight.imageCredit {
+                        Text("Photo: \(credit)")
+                            .font(.caption2.weight(.light))
+                            .foregroundStyle(Theme.tertiary)
+                            .padding(.top, -20)
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 10) {

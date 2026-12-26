@@ -117,6 +117,7 @@ private extension StarshipFlight {
         self.padName = response.pad?.name ?? "Launch Pad"
         self.probability = response.probability
         self.imageURL = response.image?.imageURL
+        self.imageCredit = response.image?.credit?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         self.webcastLive = response.webcastLive ?? false
         self.sourceURL = response.url
         // SpaceX's own feed on x.com comes first, whatever Launch Library ranks it. It plays in the app.
@@ -339,9 +340,11 @@ private struct LaunchLibraryUpdate: Decodable {
 
 private struct LaunchLibraryImage: Decodable {
     let imageURL: URL?
+    let credit: String?
 
     enum CodingKeys: String, CodingKey {
         case imageURL = "image_url"
+        case credit
     }
 }
 

@@ -1,0 +1,5 @@
+# GitHub Pages serves this folder. The principles docs are for contributors, not the site.
+exclude:
+  - PRODUCT.md
+  - DESIGN.md
+  - SECURITY.md

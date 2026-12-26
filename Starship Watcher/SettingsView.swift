@@ -64,9 +64,21 @@ struct SettingsView: View {
                         Link("News: Spaceflight News API", destination: url)
                             .foregroundStyle(.white)
                     }
+                    if let url = URL(string: "https://open-meteo.com") {
+                        Link("Weather data by Open-Meteo.com", destination: url)
+                            .foregroundStyle(.white)
+                    }
+                    if let url = URL(string: "https://morgsdaly.github.io/starship-watcher/privacy.html") {
+                        Link("Privacy policy", destination: url)
+                            .foregroundStyle(.white)
+                    }
+                    if let url = URL(string: "https://morgsdaly.github.io/starship-watcher/support.html") {
+                        Link("Support", destination: url)
+                            .foregroundStyle(.white)
+                    }
                     LabeledContent("Version", value: appVersion)
                 } footer: {
-                    Text("Times after liftoff follow the planned timeline, not live telemetry.")
+                    Text("Times after liftoff follow the planned timeline, not live telemetry.\n\nStarship Watcher is an unofficial fan app. It isn't affiliated with or endorsed by SpaceX. Launch video and photos come from SpaceX and other owners, credited where Launch Library names them. SpaceX and Starship are trademarks of Space Exploration Technologies Corp.")
                 }
                 .listRowBackground(Color.black)
                 .listRowSeparatorTint(Theme.hairline)

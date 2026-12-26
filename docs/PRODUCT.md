@@ -26,7 +26,8 @@ Someone who already cares about Starship and is following along on launch day, o
 
 - Launch Library's free tier allows about 15 requests an hour per IP address, shared by the app, background refresh and Siri. Any new request has to fit that budget. See `pollInterval` and `FlightRepository.refresh`.
 - There is no backend. The phone talks straight to the data sources. An earlier backend was removed on purpose.
-- Open-Meteo's free tier is for non-commercial use.
+- Open-Meteo's free tier is for non-commercial use, and its CC BY 4.0 licence needs the "Weather data by Open-Meteo.com" credit in Settings.
+- Settings credits every data source and says the app is unofficial and not endorsed by SpaceX. A flight's page credits its photo when Launch Library names who took it.
 
 ## Not doing
 
@@ -38,4 +39,3 @@ Someone who already cares about Starship and is following along on launch day, o
 ## Still open
 
 - The App Store name and icon: keep Starship in them, or switch.
-- Credits before release: Settings doesn't list Open-Meteo, launch photos aren't credited, and nothing in the app says it's unofficial.
