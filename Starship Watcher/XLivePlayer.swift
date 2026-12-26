@@ -25,11 +25,16 @@ struct XLivePlayer: View {
                         .font(.body)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
-                    Button("Open in X") {
+                    Button {
                         openURL(link)
                         dismiss()
+                    } label: {
+                        Text("Open in X")
+                            .foregroundStyle(.black)
                     }
-                    .buttonStyle(OutlineButtonStyle())
+                    .buttonStyle(.glassProminent)
+                    .tint(.white)
+                    .controlSize(.large)
                 }
                 .padding(Theme.gutter)
             } else {

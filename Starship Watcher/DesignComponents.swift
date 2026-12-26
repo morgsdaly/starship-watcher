@@ -1,20 +1,5 @@
 import SwiftUI
 
-/// Rectangular outline that inverts when pressed.
-struct OutlineButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .caps(.footnote, color: configuration.isPressed ? .black : .white, tracking: 3)
-            .padding(.horizontal, 28)
-            .padding(.vertical, 14)
-            .background(configuration.isPressed ? Color.white : Color.clear)
-            .overlay {
-                Rectangle().strokeBorder(.white, lineWidth: 1)
-            }
-            .contentShape(Rectangle())
-    }
-}
-
 /// Side by side, stacked at accessibility text sizes where a row no longer fits.
 struct AdaptiveRow<Content: View>: View {
     var spacing: CGFloat = 16
@@ -42,7 +27,8 @@ struct NoDataView: View {
             Button("Retry") {
                 Task { await retry() }
             }
-            .buttonStyle(OutlineButtonStyle())
+            .buttonStyle(.glass)
+            .controlSize(.large)
             .disabled(isLoading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
