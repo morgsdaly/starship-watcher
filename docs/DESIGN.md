@@ -48,6 +48,7 @@ Lines marked *(inferred)* are Claude's reading of the code and past decisions, n
 ## Widgets and Live Activity
 
 - Same white on black, with a little more character: the Starship silhouette with a faint halo, a horizon, a lit stage rail.
+- On the Home Screen widgets the horizon is the progress line to the ship, booster and launch tower. It is dotted without a firm date and fills over the last week with one. Keep text off it.
 - Keep clear of the Dynamic Island's camera and curved edges. Only a status word sits beside the camera in the expanded view.
 - Prefer system-drawn timers and progress bars, which keep moving between updates.
 

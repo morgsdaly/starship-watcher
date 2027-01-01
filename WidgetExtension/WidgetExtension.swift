@@ -55,6 +55,7 @@ struct WidgetExtensionEntryView: View {
                         .modifier(PadTypeLimit())
                 case .systemLarge:
                     LargeStarshipWidget(flight: flight, now: entry.date)
+                        .modifier(PadTypeLimit(roomyHeight: 360))
                 case .accessoryInline:
                     Text("\(flight.shortName) \(clockText(for: flight, now: entry.date))")
                 case .accessoryRectangular:
@@ -69,10 +70,8 @@ struct WidgetExtensionEntryView: View {
         }
         .containerBackground(for: .widget) {
             switch family {
-            case .systemSmall, .systemMedium:
+            case .systemSmall, .systemMedium, .systemLarge:
                 SkyBackdrop()
-            case .systemLarge:
-                HorizonBackdrop(rise: 0.1)
             default:
                 Color.black
             }
@@ -80,12 +79,14 @@ struct WidgetExtensionEntryView: View {
     }
 }
 
-/// The small and medium layouts are set out around the horizon, so there's only so much room for
+/// The Home Screen layouts are set out around the horizon, so there's only so much room for
 /// text to grow, and none on phones with shorter widgets.
 struct PadTypeLimit: ViewModifier {
+    var roomyHeight: CGFloat = 165
+
     func body(content: Content) -> some View {
         GeometryReader { geometry in
-            content.dynamicTypeSize(...(geometry.size.height < 165 ? DynamicTypeSize.large : .xLarge))
+            content.dynamicTypeSize(...(geometry.size.height < roomyHeight ? DynamicTypeSize.large : .xLarge))
         }
     }
 }
@@ -184,74 +185,94 @@ struct LargeStarshipWidget: View {
     let flight: StarshipFlight
     let now: Date
 
+    @ScaledMetric(relativeTo: .largeTitle) private var clockSize: CGFloat = 52
+
+    private static let crest: CGFloat = 0.6
+    private static let sag: CGFloat = 7
+
     var body: some View {
+        GeometryReader { geometry in
+            let ground = geometry.size.height * Self.crest + Self.sag
+
+            RoadToPad(flight: flight, now: now, crest: Self.crest, sag: Self.sag, padX: 0.8, towerHeight: 0.54)
+
+            sky
+                .padding(.top, 20)
+                .padding(.leading, 20)
+                .padding(.trailing, 92)
+                .frame(height: ground - Self.sag, alignment: .top)
+
+            brief
+                .padding(.horizontal, 20)
+                .padding(.top, 9)
+                .padding(.bottom, 16)
+                .frame(height: geometry.size.height - ground, alignment: .top)
+                .offset(y: ground)
+        }
+    }
+
+    /// Above the horizon: what, when and where.
+    private var sky: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            FlightNameText(flight: flight)
+                .padding(.bottom, 6)
+            ClockLabel(flight: flight, now: now)
+            WidgetClock(flight: flight, now: now, font: .system(size: clockSize))
+                .padding(.bottom, 4)
+            if flight.hasFirmDate {
+                Text(flight.widgetDateText(now: now))
+                    .caps(.caption2, tracking: 1)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            SiteText(flight: flight)
+            Text(flight.padName)
+                .caps(.caption2, color: Theme.tertiary, tracking: 1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+    }
+
+    /// Below it: the status and what the mission is, or the stages once launch is close.
+    private var brief: some View {
+        let isActive = flight.isInActiveWindow(now: now)
         let progress = flight.progress(now: now)
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center) {
-                FlightNameText(flight: flight)
-                Spacer(minLength: 8)
-                StatusBadge(status: flight.status)
-            }
-
-            // The old countdown card, with the ship standing beside it.
-            HStack(alignment: .bottom, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    ClockLabel(flight: flight, now: now)
-                    WidgetClock(flight: flight, now: now, font: .largeTitle)
-                    if flight.hasFirmDate {
-                        Text(flight.dateText(usesUTC: false))
-                            .caps(.caption2, color: Theme.secondary, tracking: 1.5)
-                            .lineLimit(1)
-                    }
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 8) {
+                Text(isActive ? progress.title ?? flight.status.displayName : flight.status.displayName)
+                    .caps(.caption, color: flight.status.markColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                // The stage title takes the status's place, and the clock only speaks for Go.
+                if isActive, flight.status.isTBC {
+                    StatusBadge(status: flight.status)
                 }
-                StarshipMark(color: flight.status.markColor)
-                    .frame(height: 96)
-                    .padding(.trailing, 4)
+                StartCountdownButton(flight: flight, now: now)
             }
-            .padding(16)
-            .background {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(.white.opacity(0.06))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Theme.hairline, lineWidth: 1)
-            }
+            .frame(height: 24)
 
-            PhaseRailView(fills: progress.fills, isAlert: progress.isAlert)
-
-            if flight.isInActiveWindow(now: now) {
+            if isActive {
+                PhaseRailView(fills: progress.fills, isAlert: progress.isAlert)
                 WidgetStage(progress: progress)
             } else {
                 Text(flight.summary)
                     .font(.footnote.weight(.light))
                     .foregroundStyle(Theme.secondary)
-                    .lineLimit(3)
-            }
-
-            Spacer(minLength: 0)
-
-            HStack(alignment: .center, spacing: 12) {
-                PlaceText(flight: flight)
-                Spacer(minLength: 0)
-                StartCountdownButton(flight: flight, now: now)
+                    .lineLimit(5)
+                    .minimumScaleFactor(0.85)
             }
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// Launch hour on the large widget. System-drawn timers aside, a snapshot, so no live remaining time.
+/// What comes next on the large widget. System-drawn timers aside, a snapshot, so no live remaining time.
 private struct WidgetStage: View {
     let progress: MissionProgress
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let title = progress.title {
-                Text(title)
-                    .caps(.footnote, color: progress.isAlert ? Theme.alert : .white)
-            }
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(progress.upcoming) { event in
                 HStack(spacing: 12) {
                     Text(event.offsetText)
@@ -313,7 +334,7 @@ private struct ClockLabel: View {
     }
 }
 
-/// "Kennedy Space Center". The pad doesn't fit beside a date or badge.
+/// "Kennedy Space Center". The pad only fits on the large widget, on its own line.
 private struct SiteText: View {
     let flight: StarshipFlight
 
@@ -322,17 +343,6 @@ private struct SiteText: View {
             .caps(.caption2, color: Theme.secondary, tracking: 1)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-    }
-}
-
-private struct PlaceText: View {
-    let flight: StarshipFlight
-
-    var body: some View {
-        Text(flight.placeText)
-            .caps(.caption2, color: Theme.secondary, tracking: 1.5)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
     }
 }
 
@@ -493,4 +503,6 @@ extension ConfigurationAppIntent {
     WidgetExtension()
 } timeline: {
     StarshipWidgetEntry(date: .now, configuration: .previewIntent, flight: .preview)
+    StarshipWidgetEntry(date: .now, configuration: .previewIntent, flight: .previewSoftDate)
+    StarshipWidgetEntry(date: .now.addingTimeInterval(25 * 60 * 60), configuration: .previewIntent, flight: .preview)
 }
