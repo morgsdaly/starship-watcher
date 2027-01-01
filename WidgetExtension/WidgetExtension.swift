@@ -205,7 +205,7 @@ struct LargeStarshipWidget: View {
             brief
                 .padding(.horizontal, 20)
                 .padding(.top, 9)
-                .padding(.bottom, 16)
+                .padding(.bottom, 14)
                 .frame(height: geometry.size.height - ground, alignment: .top)
                 .offset(y: ground)
         }
@@ -217,7 +217,7 @@ struct LargeStarshipWidget: View {
             FlightNameText(flight: flight)
                 .padding(.bottom, 6)
             ClockLabel(flight: flight, now: now)
-            WidgetClock(flight: flight, now: now, font: .system(size: clockSize))
+            WidgetClock(flight: flight, now: now, font: .system(size: clockSize), minimumScale: 0.4)
                 .padding(.bottom, 4)
             if flight.hasFirmDate {
                 Text(flight.widgetDateText(now: now))
@@ -257,7 +257,7 @@ struct LargeStarshipWidget: View {
                 WidgetStage(progress: progress)
             } else {
                 Text(flight.summary)
-                    .font(.footnote.weight(.light))
+                    .font(.footnote.weight(.light).leading(.tight))
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(5)
                     .minimumScaleFactor(0.85)
@@ -350,6 +350,8 @@ private struct WidgetClock: View {
     let flight: StarshipFlight
     let now: Date
     let font: Font
+    /// Low enough for "Awaiting liftoff" to fit on one line.
+    var minimumScale: CGFloat = 0.5
 
     var body: some View {
         clock
@@ -357,7 +359,7 @@ private struct WidgetClock: View {
             .textCase(.uppercase)
             .foregroundStyle(.white)
             .lineLimit(1)
-            .minimumScaleFactor(0.5)
+            .minimumScaleFactor(minimumScale)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
