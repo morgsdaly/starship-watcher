@@ -73,7 +73,7 @@ struct HorizonBackdrop: View {
     }
 }
 
-/// The small and medium widgets' picture: the horizon as a progress line running to the full stack
+/// The Home Screen widgets' picture: the horizon as a progress line running to the full stack
 /// at its tower. Dotted with no firm date. Once there is one, it fills over the last week.
 /// Drawn in the widget's content, not its background, which iOS removes in StandBy and the
 /// tinted and clear Home Screen styles.
@@ -108,7 +108,7 @@ struct RoadToPad: View {
 
                 if let progress {
                     // Stops just short of the launch mount until the clock runs out.
-                    let end = progress < 1 ? (padCentre - 14) * progress : padCentre
+                    let end = progress < 1 ? (padCentre - max(14, size.height * towerHeight * 0.09)) * progress : padCentre
                     horizon.stroke(.white.opacity(0.28), lineWidth: 1.25)
                     horizon
                         .trim(from: 0, to: end / max(size.width, 1))
